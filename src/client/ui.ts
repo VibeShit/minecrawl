@@ -1,6 +1,6 @@
 // DOM overlays: home, lobby, HUD, camp, game over, modals, banners, toasts, chat, help, tooltips.
 import { ACTS, FINAL_FLOOR, MAX_PLAYERS } from '../shared/constants';
-import { CLASSES, ITEMS, ITEM_ORDER, MODIFIERS, RELICS } from '../shared/content';
+import { CLASSES, ENEMIES, ITEMS, ITEM_ORDER, MODIFIERS, RELICS } from '../shared/content';
 import type { ClassId, RelicId, ShopItemId } from '../shared/content';
 import type { Difficulty, LeaderboardEntry, RoomSummary, ServerMsg } from '../shared/protocol';
 import { PS_DOWNED, PS_SPECTATOR } from '../shared/protocol';
@@ -167,6 +167,8 @@ export function toggleHelp(force?: boolean): void {
       <li>Every living player must stand on the stairs to descend. Linger too long and wraiths come hunting.</li>
       <li>Spend gold at camp between floors. Shrines and chests offer relics that shape your build.</li>
     </ul>
+    <h3>Bestiary</h3>
+    <ul>${Object.values(ENEMIES).map((e) => `<li><b>${esc(e.name)}</b>${e.boss ? ' 👑' : ''} — ${esc(e.desc)}</li>`).join('')}</ul>
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="primary" id="help-close">Got it</button></div>
   </div></div>`;
   layers.help.querySelector('#help-close')!.addEventListener('click', () => toggleHelp(false));

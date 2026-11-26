@@ -90,22 +90,22 @@ export type EnemyKind =
 
 export interface EnemyDef {
   kind: EnemyKind; name: string; hp: number; dmg: number; stepMs: number; atkMs: number;
-  gold: number; flying?: boolean; burrow?: boolean; phase?: boolean; boss?: boolean; size?: number;
+  gold: number; flying?: boolean; burrow?: boolean; phase?: boolean; boss?: boolean; size?: number; desc: string;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  slime: { kind: 'slime', name: 'Slime', hp: 2, dmg: 1, stepMs: 480, atkMs: 900, gold: 2 },
-  bat: { kind: 'bat', name: 'Bat', hp: 1, dmg: 1, stepMs: 230, atkMs: 900, gold: 2, flying: true },
-  skeleton: { kind: 'skeleton', name: 'Skeleton Archer', hp: 3, dmg: 1, stepMs: 520, atkMs: 1800, gold: 4 },
-  mole: { kind: 'mole', name: 'Mole', hp: 2, dmg: 1, stepMs: 330, atkMs: 1000, gold: 3, burrow: true },
-  goblin: { kind: 'goblin', name: 'Goblin Bomber', hp: 2, dmg: 2, stepMs: 400, atkMs: 4200, gold: 5 },
-  mimic: { kind: 'mimic', name: 'Mimic', hp: 6, dmg: 2, stepMs: 320, atkMs: 1000, gold: 15 },
-  wraith: { kind: 'wraith', name: 'Wraith', hp: 8, dmg: 2, stepMs: 620, atkMs: 1200, gold: 10, phase: true },
-  golem: { kind: 'golem', name: 'Crystal Golem', hp: 7, dmg: 2, stepMs: 700, atkMs: 1400, gold: 8 },
-  spider: { kind: 'spider', name: 'Cave Spider', hp: 2, dmg: 1, stepMs: 260, atkMs: 800, gold: 3 },
-  king: { kind: 'king', name: 'The Mine King', hp: 34, dmg: 2, stepMs: 520, atkMs: 1100, gold: 60, boss: true },
-  queen: { kind: 'queen', name: 'The Hive Queen', hp: 48, dmg: 2, stepMs: 380, atkMs: 1000, gold: 90, boss: true, flying: true },
-  eye: { kind: 'eye', name: 'The Abyssal Eye', hp: 64, dmg: 3, stepMs: 900, atkMs: 1200, gold: 150, boss: true, flying: true },
+  slime: { kind: 'slime', name: 'Slime', hp: 2, dmg: 1, stepMs: 480, atkMs: 900, gold: 2, desc: 'Slow and squishy. Crawls toward you over uncovered ground.' },
+  bat: { kind: 'bat', name: 'Bat', hp: 1, dmg: 1, stepMs: 230, atkMs: 900, gold: 2, flying: true, desc: 'Fast and erratic. Flies over covered tiles.' },
+  skeleton: { kind: 'skeleton', name: 'Skeleton Archer', hp: 3, dmg: 1, stepMs: 520, atkMs: 1800, gold: 4, desc: 'Shoots arrows along straight lines. Covered tiles block its shots.' },
+  mole: { kind: 'mole', name: 'Mole', hp: 2, dmg: 1, stepMs: 330, atkMs: 1000, gold: 3, burrow: true, desc: 'Burrows through anything and pops up next to you. Hit it while it is above ground.' },
+  goblin: { kind: 'goblin', name: 'Goblin Bomber', hp: 2, dmg: 2, stepMs: 400, atkMs: 4200, gold: 5, desc: 'Lobs bombs at you from range — bombs also set off nearby mines!' },
+  mimic: { kind: 'mimic', name: 'Mimic', hp: 6, dmg: 2, stepMs: 320, atkMs: 1000, gold: 15, desc: 'Looks exactly like a treasure chest. Wakes when you get close.' },
+  wraith: { kind: 'wraith', name: 'Wraith', hp: 8, dmg: 2, stepMs: 620, atkMs: 1200, gold: 10, phase: true, desc: 'Comes for parties that linger. Passes through walls.' },
+  golem: { kind: 'golem', name: 'Crystal Golem', hp: 7, dmg: 2, stepMs: 700, atkMs: 1400, gold: 8, desc: 'Slow but heavy: its slam hits everyone next to it.' },
+  spider: { kind: 'spider', name: 'Cave Spider', hp: 2, dmg: 1, stepMs: 260, atkMs: 800, gold: 3, desc: 'Quick skittering biter.' },
+  king: { kind: 'king', name: 'The Mine King', hp: 34, dmg: 2, stepMs: 520, atkMs: 1100, gold: 60, boss: true, desc: 'Summons slimes and slams the ground around it. Lure it into mine blasts.' },
+  queen: { kind: 'queen', name: 'The Hive Queen', hp: 48, dmg: 2, stepMs: 380, atkMs: 1000, gold: 90, boss: true, flying: true, desc: 'Flies, summons bats and fires stingers in every direction.' },
+  eye: { kind: 'eye', name: 'The Abyssal Eye', hp: 64, dmg: 3, stepMs: 900, atkMs: 1200, gold: 150, boss: true, flying: true, desc: 'Fires lasers along your row and column, teleports, and calls wraiths.' },
 };
 
 export type PickupKind = 'gold' | 'potion' | 'bomb' | 'scroll' | 'chest' | 'shrine' | 'heart' | 'stairs';

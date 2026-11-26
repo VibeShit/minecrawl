@@ -184,7 +184,7 @@ kbd { font: 600 11px var(--sans); background: #2a211d; border: 1px solid var(--l
 .stats td, .stats th { padding: 6px; border-bottom: 1px solid var(--line); }
 .stats th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
 
-.help { width: min(760px, 100%); padding: 22px; }
+.help { width: min(760px, 100%); padding: 22px; max-height: calc(100vh - 32px); overflow: auto; }
 .help .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: 13px; margin-top: 10px; }
 .help h3 { color: var(--accent); margin-top: 14px; }
 .help ul { margin: 6px 0; padding-left: 18px; color: #d8cabb; font-size: 13px; }

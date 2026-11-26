@@ -155,6 +155,14 @@ export function drawEnemy(c: C, kind: EnemyKind, x: number, y: number, s: number
     return;
   }
   if (kind !== 'bat' && kind !== 'wraith' && kind !== 'queen' && kind !== 'eye') shadow(c, x, y, s, kind === 'king' ? 0.5 : 0.3);
+  const big = kind === 'king' || kind === 'queen' || kind === 'eye';
+  if (big) {
+    // bosses are drawn 1.6x around their feet
+    c.save();
+    c.translate(x, y + s * 0.3);
+    c.scale(1.6, 1.6);
+    c.translate(-x, -y - s * 0.3);
+  }
   if (opts.windup) {
     c.save();
     c.shadowColor = '#ff2020';
@@ -396,6 +404,7 @@ export function drawEnemy(c: C, kind: EnemyKind, x: number, y: number, s: number
     }
   }
   if (opts.windup) c.restore();
+  if (big) c.restore();
   if (opts.asleep && kind !== 'mimic') {
     c.fillStyle = 'rgba(220,230,255,.8)';
     c.font = `bold ${s * 0.22}px sans-serif`;

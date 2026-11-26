@@ -9,6 +9,7 @@ export class Leaderboard extends DurableObject<Env> {
     const top = (await this.ctx.storage.get<LeaderboardEntry[]>('top')) ?? [];
     if (req.method !== 'POST') return Response.json(top);
     const e = (await req.json()) as LeaderboardEntry;
+    if (e.score <= 0) return Response.json({ rank: 0 });
     top.push(e);
     top.sort((a, b) => b.score - a.score);
     const rank = top.indexOf(e) + 1;

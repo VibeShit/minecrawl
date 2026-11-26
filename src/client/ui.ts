@@ -427,7 +427,8 @@ export function updateHud(aiming: string | null): void {
     const hk = `${me.hp}/${me.mhp}/${me.sh}/${me.s & PS_DOWNED}`;
     if (q('#h-hearts').dataset.k !== hk) {
       q('#h-hearts').dataset.k = hk;
-      q('#h-hearts').innerHTML = me.s & PS_DOWNED ? '<span style="color:#ff8a8a;font:700 15px var(--pixel)">💀 Downed — wait for a revive</span>' : hearts.join('');
+      const compact = `${heartSvg('#ff4d6d')}<span style="font:700 16px var(--pixel)"> ${me.hp}/${me.mhp}</span>${me.sh ? ` ${heartSvg('#8fd3ff', '#123')}<span style="font:700 16px var(--pixel)"> ${me.sh}</span>` : ''}`;
+      q('#h-hearts').innerHTML = me.s & PS_DOWNED ? '<span style="color:#ff8a8a;font:700 15px var(--pixel)">💀 Downed — wait for a revive</span>' : me.mhp + me.sh > 20 ? compact : hearts.join('');
     }
     q('#h-gold').textContent = `🪙 ${info.gold}`;
     const def = CLASSES[info.cls];
@@ -537,7 +538,7 @@ export function renderCamp(buy: (id: number) => void, ready: (v: boolean) => voi
     return `<div class="offer ${o.stock <= 0 ? 'sold' : ''}" ${r ? `data-tip="${esc(relicTip(r.id))}"` : ''}><div class="ic">${r ? r.icon : si.icon}</div><div class="nm">${esc(r ? r.name : si.name)}</div><div class="ds">${esc(r ? r.desc : si.desc)}</div>
       <button data-offer="${o.id}" ${o.stock <= 0 || !afford || owned ? 'disabled' : ''}>${o.stock <= 0 ? 'Sold' : owned ? 'Owned' : `<span class="price">🪙 ${o.price}</span>`}</button></div>`;
   }).join('');
-  s.querySelector('#c-party')!.innerHTML = me.map((p) => `<div class="pitem"><span class="dot" style="background:${p.color}"></span><span class="nm">${CLASSES[p.cls].icon} ${esc(p.name)}</span><span class="muted">🪙${p.gold}</span>${c.ready.includes(p.id) ? '<span class="tag ready">ready</span>' : ''}</div>`).join('');
+  s.querySelector('#c-party')!.innerHTML = me.map((p) => `<div class="pitem"><span class="dot" style="background:${p.color}"></span><span class="nm">${CLASSES[p.cls].icon} ${esc(p.name)}</span><span class="muted">❤️${p.hp}/${p.maxHp} 🪙${p.gold}</span>${c.ready.includes(p.id) ? '<span class="tag ready">ready</span>' : ''}</div>`).join('');
   s.querySelector('#c-relics')!.innerHTML = (info?.relics ?? []).map((r) => `<div class="relic" data-tip="${esc(relicTip(r))}">${RELICS[r].icon}</div>`).join('');
   (s.querySelector('#c-ready') as HTMLButtonElement).textContent = c.ready.includes(state.you) ? 'Not ready' : `Ready — descend to floor ${c.nextFloor}`;
 }

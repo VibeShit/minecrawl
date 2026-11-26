@@ -69,7 +69,7 @@ function joinRoom(code: string): void {
   }
   net?.close();
   state.code = code;
-  history.replaceState(null, '', `/r/${code}${autoStart ? '?auto=1' : ''}`);
+  history.replaceState(null, '', `/r/${code}${autoStart ? location.search : ''}`);
   ui.clearScreen();
   ui.resetLobbyEl();
   net = new Net(code, () => name, () => myClass);
@@ -108,6 +108,10 @@ function onMessage(m: ServerMsg): void {
         if (autoStart && m.host === state.you) {
           autoStart = false;
           net?.send({ t: 'start' });
+          // dev cheats (localhost only): ?floor=8&god=1&gold=500&camp=1
+          const floor = Number(params.get('floor') ?? 0), gold = Number(params.get('gold') ?? 0);
+          const god = params.get('god') === '1', camp = params.get('camp') === '1';
+          if (floor || gold || god || camp) net?.send({ t: 'cheat', floor: floor || undefined, gold: gold || undefined, god, camp });
         }
       }
       return;
@@ -511,16 +515,20 @@ function setBackdrop(): void {
   state.h = h;
   state.act = Math.floor(Math.random() * 3);
   state.seed = Math.floor(Math.random() * 1000);
+  // real minesweeper numbers around random mines, uncovered in organic blobs
+  const mine = new Uint8Array(w * h).map(() => (Math.random() < 0.16 ? 1 : 0));
   state.cells = [];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const n = Math.sin(x * 0.21 + state.seed) + Math.cos(y * 0.27 - state.seed) + Math.sin((x + y) * 0.13);
-      state.cells.push(n > 0.6 ? String(Math.floor(Math.abs(Math.sin(x * 7.1 + y * 3.3)) * 4)) : 'h');
+      const open = Math.sin(x * 0.21 + state.seed) + Math.cos(y * 0.27 - state.seed) + Math.sin((x + y) * 0.13) > 0.5;
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (state.inb(x + dx, y + dy)) n += mine[(y + dy) * w + x + dx];
+      state.cells.push(open && !mine[y * w + x] ? String(n) : 'h');
     }
   }
   state.flags = new Int8Array(w * h).fill(-1);
   state.marks = new Uint8Array(w * h);
-  for (let k = 0; k < 40; k++) state.flags[Math.floor(Math.random() * w * h)] = k % 6;
+  for (let i = 0, k = 0; i < w * h; i++) if (mine[i] && state.cells[i] === 'h' && Math.random() < 0.3) state.flags[i] = k++ % 6;
   state.players.clear();
   state.enemies.clear();
   state.pickups.clear();
@@ -570,3 +578,6 @@ if (autoStart && !m) {
   }
 }
 requestAnimationFrame(frame);
+
+// Debug handle for automated browser testing (see AGENTS.md).
+(window as unknown as { __mc: unknown }).__mc = { state, renderer, send: (m: Parameters<Net['send']>[0]) => net?.send(m) };

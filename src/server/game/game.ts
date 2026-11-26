@@ -25,6 +25,8 @@ export interface RunResult { victory: boolean; floor: number; score: number; sec
 
 export class Game {
   phase: Phase = 'lobby';
+  cheats = false;
+  cheated = false;
   players = new Map<string, Player>();
   host = '';
   isPublic = true;
@@ -310,6 +312,21 @@ export class Game {
       case 'choose':
         if (p.modal && p.modal.id === m.id) this.resolveModal(p, m.opt);
         return;
+      case 'cheat':
+        if (!this.cheats) return;
+        this.cheated = true;
+        if (m.gold) p.gold += m.gold;
+        if (m.god) {
+          p.maxHp = 99;
+          p.hp = 99;
+        }
+        if (m.floor && this.phase !== 'lobby') {
+          this.floorNum = Math.max(0, Math.min(FINAL_FLOOR, m.floor) - 1);
+          this.nextFloor();
+        }
+        if (m.camp && this.phase === 'floor') this.enterCamp();
+        this.dirtyParty();
+        return;
     }
     if (this.phase !== 'floor' || p.spectator || p.downed) return;
     const f = this.floor!;
@@ -404,13 +421,14 @@ export class Game {
 
   private partyMsg(): ServerMsg {
     const players: PlayerInfo[] = [...this.players.values()].map((p) => ({
-      id: p.id, slot: p.slot, name: p.name, cls: p.cls, color: p.color, connected: p.connected, gold: p.gold, atk: this.atk(p),
+      id: p.id, slot: p.slot, name: p.name, cls: p.cls, color: p.color, connected: p.connected, gold: p.gold, hp: p.hp, maxHp: p.maxHp, atk: this.atk(p),
       items: p.items, relics: p.relics, kills: p.stats.kills, abilityMs: this.abilityCd(p),
     }));
     return { t: 'party', players };
   }
 
   startRun(): void {
+    this.cheated = false;
     this.runStart = this.now;
     this.totalGold = 0;
     this.totalKills = 0;
@@ -570,7 +588,7 @@ export class Game {
     const ps = [...this.players.values()].filter((p) => !p.spectator || p.stats.digs > 0);
     const stats: RunStat[] = ps.map((p) => ({ name: p.name, cls: p.cls, color: p.color, ...p.stats }));
     let rank = 0;
-    if (this.onRunEnd) {
+    if (this.onRunEnd && !this.cheated) {
       try {
         rank = await this.onRunEnd({ victory, floor: reached, score, seconds, names: ps.map((p) => p.name), classes: ps.map((p) => p.cls), difficulty: this.difficulty });
       } catch {

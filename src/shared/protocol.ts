@@ -11,7 +11,7 @@ export interface LobbyPlayer { id: string; slot: number; name: string; cls: Clas
 
 export interface PlayerInfo {
   id: string; slot: number; name: string; cls: ClassId; color: string; connected: boolean;
-  gold: number; atk: number; items: Record<ItemId, number>; relics: RelicId[]; kills: number; abilityMs: number;
+  gold: number; hp: number; maxHp: number; atk: number; items: Record<ItemId, number>; relics: RelicId[]; kills: number; abilityMs: number;
 }
 
 // Status bits for PlayerTick.s
@@ -90,7 +90,9 @@ export type ClientMsg =
   | { t: 'choose'; id: number; opt: number }
   | { t: 'buy'; offer: number }
   | { t: 'campReady'; v: boolean }
-  | { t: 'restart' };
+  | { t: 'restart' }
+  // Dev only: honoured when the room was opened from localhost (see AGENTS.md).
+  | { t: 'cheat'; floor?: number; gold?: number; god?: boolean; camp?: boolean };
 
 export interface RoomSummary { code: string; players: number; host: string; phase: Phase; floor: number }
 export interface LeaderboardEntry { names: string[]; classes: ClassId[]; floor: number; score: number; victory: boolean; seconds: number; difficulty: Difficulty; at: number }

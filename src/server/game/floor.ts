@@ -132,6 +132,7 @@ export function generateFloor(p: GenParams): { floor: Floor; boss: { x: number; 
   const h = Math.min(30, Math.round((12 + p.floor * 1.1) * Math.sqrt(scale)));
   let density = Math.min(0.21, 0.125 + p.floor * 0.006) * p.density;
   if (p.mods.includes('dense')) density *= 1.25;
+  if (p.boss) density *= 1.3;
 
   const sx = rng.range(2, Math.max(2, Math.floor(w * 0.25)));
   const sy = rng.range(2, h - 3);

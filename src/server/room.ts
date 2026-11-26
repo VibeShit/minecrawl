@@ -24,7 +24,9 @@ export class GameRoom extends DurableObject<Env> {
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected WebSocket', { status: 426 });
-    this.code = new URL(req.url).searchParams.get('code') ?? this.code;
+    const url = new URL(req.url);
+    this.code = url.searchParams.get('code') ?? this.code;
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') this.game.cheats = true;
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     server.accept();
@@ -44,6 +46,7 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     const pid = this.sockets.get(ws);
+    this.game.now = Date.now();
     if (m.t === 'hello') {
       if (pid) return;
       const { player, error } = this.game.join(String(m.name ?? ''), m.token, m.cls);
@@ -69,6 +72,7 @@ export class GameRoom extends DurableObject<Env> {
 
   private onClose(ws: WebSocket): void {
     const pid = this.sockets.get(ws);
+    this.game.now = Date.now();
     this.sockets.delete(ws);
     if (pid && ![...this.sockets.values()].includes(pid)) this.game.leave(pid);
     this.flush();

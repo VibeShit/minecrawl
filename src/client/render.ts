@@ -30,6 +30,7 @@ export class Renderer {
   mouseY = -1;
   aim: Aim | null = null;
   camOverride: [number, number] | null = null;
+  fade = 0;
   private darkCanvas = document.createElement('canvas');
 
   constructor(public canvas: HTMLCanvasElement) {
@@ -346,6 +347,21 @@ export class Renderer {
     vg.addColorStop(1, 'rgba(0,0,0,0.55)');
     c.fillStyle = vg;
     c.fillRect(0, 0, this.W, this.H);
+    const me = state.me();
+    if (!this.camOverride && me && !(me.s & (PS_DOWNED | PS_SPECTATOR)) && me.hp <= Math.max(1, Math.floor(me.mhp / 4))) {
+      // low health: pulsing red edges
+      const a = 0.25 + Math.sin(t * 5) * 0.12;
+      const lg = c.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * 0.3, this.W / 2, this.H / 2, Math.max(this.W, this.H) * 0.7);
+      lg.addColorStop(0, 'rgba(160,0,20,0)');
+      lg.addColorStop(1, `rgba(160,0,20,${a})`);
+      c.fillStyle = lg;
+      c.fillRect(0, 0, this.W, this.H);
+    }
+    if (this.fade > 0) {
+      this.fade = Math.max(0, this.fade - dt * 1.4);
+      c.fillStyle = `rgba(0,0,0,${this.fade})`;
+      c.fillRect(0, 0, this.W, this.H);
+    }
     if (fx.flash > 0) {
       c.globalAlpha = fx.flash * 0.35;
       c.fillStyle = fx.flashColor;

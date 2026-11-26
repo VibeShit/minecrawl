@@ -129,6 +129,7 @@ function onMessage(m: ServerMsg): void {
       state.applyFloor(m);
       minimap = ui.showHud(hudHandlers, isMuted());
       startAmbient(m.act);
+      renderer.fade = 1;
       if (m.floor === 1 && !localStorage.getItem('mc-tips')) {
         localStorage.setItem('mc-tips', '1');
         const touch = matchMedia('(pointer: coarse)').matches;

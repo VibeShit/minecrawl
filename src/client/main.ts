@@ -99,6 +99,7 @@ function onMessage(m: ServerMsg): void {
       state.host = m.host;
       state.isPublic = m.isPublic;
       state.difficulty = m.difficulty;
+      state.daily = m.daily;
       const me = m.players.find((p) => p.id === state.you);
       if (me) myClass = me.cls;
       if (m.phase === 'lobby' && state.phase !== 'lobby') enterLobby();
@@ -173,6 +174,7 @@ function onMessage(m: ServerMsg): void {
     case 'over':
       state.phase = 'over';
       state.over = m;
+      ui.recordRun(m.victory, m.floor, m.score);
       ui.hideHud();
       ui.closeModal();
       setBackdrop();

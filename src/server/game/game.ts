@@ -21,7 +21,7 @@ const DIFF: Record<Difficulty, { mineDmg: number; density: number; enemies: numb
   brutal: { mineDmg: 3, density: 1.12, enemies: 1.3, score: 1.6, wraith: 0.75 },
 };
 
-export interface RunResult { victory: boolean; floor: number; score: number; seconds: number; names: string[]; classes: ClassId[]; difficulty: Difficulty }
+export interface RunResult { victory: boolean; floor: number; score: number; seconds: number; names: string[]; classes: ClassId[]; difficulty: Difficulty; daily?: string }
 
 export class Game {
   phase: Phase = 'lobby';
@@ -31,6 +31,10 @@ export class Game {
   host = '';
   isPublic = true;
   difficulty: Difficulty = 'normal';
+  /** Daily challenge: floors and modifiers come from a seed shared by everyone on the same UTC day. */
+  daily = false;
+  dailyDate = '';
+  private dailySeed = 0;
   rng = new Rng((Math.random() * 2 ** 32) >>> 0);
   now = 0;
 
@@ -279,6 +283,7 @@ export class Game {
         if (pid !== this.host || this.phase !== 'lobby') return;
         if (typeof m.isPublic === 'boolean') this.isPublic = m.isPublic;
         if (m.difficulty && DIFF[m.difficulty]) this.difficulty = m.difficulty;
+        if (typeof m.daily === 'boolean') this.daily = m.daily;
         this.sendLobby();
         return;
       case 'start':
@@ -423,7 +428,7 @@ export class Game {
     const players: LobbyPlayer[] = [...this.players.values()].map((p) => ({
       id: p.id, slot: p.slot, name: p.name, cls: p.cls, ready: p.ready, connected: p.connected, color: p.color,
     }));
-    this.broadcast({ t: 'lobby', players, host: this.host, isPublic: this.isPublic, difficulty: this.difficulty, phase: this.phase });
+    this.broadcast({ t: 'lobby', players, host: this.host, isPublic: this.isPublic, difficulty: this.difficulty, daily: this.daily, phase: this.phase });
     this.onLobbyChange?.();
   }
 
@@ -438,6 +443,8 @@ export class Game {
   startRun(): void {
     this.cheated = false;
     this.runStart = this.now;
+    this.dailyDate = this.daily ? new Date(this.now).toISOString().slice(0, 10) : '';
+    this.dailySeed = [...this.dailyDate].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
     this.totalGold = 0;
     this.totalKills = 0;
     for (const p of this.players.values()) {
@@ -479,11 +486,12 @@ export class Game {
     const act = actOf(this.floorNum);
     const boss = BOSS_FLOORS.includes(this.floorNum);
     this.mods = [];
-    if (!boss && this.floorNum >= 2 && this.rng.chance(0.55)) {
+    const frng = this.dailyDate ? new Rng(this.dailySeed + this.floorNum * 7919) : this.rng;
+    if (!boss && this.floorNum >= 2 && frng.chance(0.55)) {
       const ids = Object.keys(MODIFIERS) as ModifierId[];
-      this.mods.push(this.rng.pick(ids));
-      if (this.floorNum >= 7 && this.rng.chance(0.35)) {
-        const second = this.rng.pick(ids);
+      this.mods.push(frng.pick(ids));
+      if (this.floorNum >= 7 && frng.chance(0.35)) {
+        const second = frng.pick(ids);
         if (!this.mods.includes(second)) this.mods.push(second);
       }
     }
@@ -491,7 +499,7 @@ export class Game {
     const active = this.activePlayers();
     const d = DIFF[this.difficulty];
     const { floor, boss: bossPos } = generateFloor({
-      floor: this.floorNum, act, players: Math.max(1, active.length), seed: this.rng.int(2 ** 31), mods: this.mods, boss,
+      floor: this.floorNum, act, players: Math.max(1, active.length), seed: frng.int(2 ** 31), mods: this.mods, boss,
       density: d.density, enemyMul: d.enemies,
     });
     this.floor = floor;
@@ -599,12 +607,12 @@ export class Game {
     let rank = 0;
     if (this.onRunEnd && !this.cheated) {
       try {
-        rank = await this.onRunEnd({ victory, floor: reached, score, seconds, names: ps.map((p) => p.name), classes: ps.map((p) => p.cls), difficulty: this.difficulty });
+        rank = await this.onRunEnd({ victory, floor: reached, score, seconds, names: ps.map((p) => p.name), classes: ps.map((p) => p.cls), difficulty: this.difficulty, daily: this.dailyDate || undefined });
       } catch {
         rank = 0;
       }
     }
-    this.broadcast({ t: 'over', victory, floor: reached, score, rank, seconds, stats });
+    this.broadcast({ t: 'over', victory, floor: reached, score, rank, seconds, stats, daily: this.dailyDate || undefined });
     this.sendLobby();
   }
 

@@ -13,6 +13,7 @@ export class ClientState {
   host = '';
   isPublic = true;
   difficulty: Difficulty = 'normal';
+  daily = false;
   lobby: LobbyPlayer[] = [];
   party = new Map<string, PlayerInfo>();
 

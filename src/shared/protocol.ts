@@ -51,7 +51,7 @@ export interface HudInfo { stairs?: [number, number]; wraithIn: number; dark: nu
 
 export type ServerMsg =
   | { t: 'welcome'; you: string; token: string; code: string }
-  | { t: 'lobby'; players: LobbyPlayer[]; host: string; isPublic: boolean; difficulty: Difficulty; phase: Phase }
+  | { t: 'lobby'; players: LobbyPlayer[]; host: string; isPublic: boolean; difficulty: Difficulty; daily: boolean; phase: Phase }
   | { t: 'party'; players: PlayerInfo[] }
   | {
       t: 'floor'; floor: number; act: number; w: number; h: number; cells: string; flags: [number, number][];
@@ -68,7 +68,7 @@ export type ServerMsg =
   | { t: 'toast'; text: string; kind?: 'good' | 'bad' | 'info' }
   | { t: 'banner'; title: string; sub: string; kind: 'floor' | 'event' | 'boss' | 'good' | 'bad'; event?: FloorEventId }
   | { t: 'chat'; name: string; color: string; text: string }
-  | { t: 'over'; victory: boolean; floor: number; score: number; rank: number; seconds: number; stats: RunStat[] }
+  | { t: 'over'; victory: boolean; floor: number; score: number; rank: number; seconds: number; stats: RunStat[]; daily?: string }
   | { t: 'error'; text: string };
 
 export interface ShopOffer { id: number; item: ShopItemId; relic?: RelicId; price: number; stock: number }
@@ -79,7 +79,7 @@ export type ClientMsg =
   | { t: 'cls'; cls: ClassId }
   | { t: 'ready'; v: boolean }
   | { t: 'start' }
-  | { t: 'settings'; isPublic?: boolean; difficulty?: Difficulty }
+  | { t: 'settings'; isPublic?: boolean; difficulty?: Difficulty; daily?: boolean }
   | { t: 'act'; x: number; y: number }
   | { t: 'flag'; x: number; y: number }
   | { t: 'dir'; dx: number; dy: number }
@@ -95,4 +95,4 @@ export type ClientMsg =
   | { t: 'cheat'; floor?: number; gold?: number; god?: boolean; camp?: boolean };
 
 export interface RoomSummary { code: string; players: number; host: string; phase: Phase; floor: number }
-export interface LeaderboardEntry { names: string[]; classes: ClassId[]; floor: number; score: number; victory: boolean; seconds: number; difficulty: Difficulty; at: number }
+export interface LeaderboardEntry { names: string[]; classes: ClassId[]; floor: number; score: number; victory: boolean; seconds: number; difficulty: Difficulty; at: number; daily?: string }

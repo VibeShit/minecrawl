@@ -172,6 +172,24 @@ export function toggleHelp(force?: boolean): void {
   layers.help.querySelector('#help-close')!.addEventListener('click', () => toggleHelp(false));
 }
 
+// ---------- personal bests (per browser) ----------
+interface Bests { runs: number; wins: number; floor: number; score: number }
+function loadBests(): Bests {
+  try {
+    return { runs: 0, wins: 0, floor: 0, score: 0, ...JSON.parse(localStorage.getItem('mc-bests') ?? '{}') };
+  } catch {
+    return { runs: 0, wins: 0, floor: 0, score: 0 };
+  }
+}
+export function recordRun(victory: boolean, floor: number, score: number): void {
+  const b = loadBests();
+  b.runs++;
+  if (victory) b.wins++;
+  b.floor = Math.max(b.floor, floor);
+  b.score = Math.max(b.score, score);
+  localStorage.setItem('mc-bests', JSON.stringify(b));
+}
+
 // ---------- home ----------
 export interface HomeHandlers { create: () => void; quick: () => void; join: (code: string) => void }
 export function renderHome(name: string, setName: (n: string) => void, h: HomeHandlers): void {
@@ -185,6 +203,10 @@ export function renderHome(name: string, setName: (n: string) => void, h: HomeHa
       <input class="name" maxlength="16" value="${esc(name)}" placeholder="Delver" />
       <div class="row"><button class="primary" id="create" style="flex:1">Create room</button><button id="quick" style="flex:1">Quick play</button></div>
       <div class="row"><input class="code-input" id="code" maxlength="5" placeholder="CODE" /><button id="join">Join room</button></div>
+      ${(() => {
+        const b = loadBests();
+        return b.runs ? `<div class="muted" style="font-size:13px">🏆 Your best: floor ${b.floor} · ${b.score.toLocaleString()} pts · ${b.runs} run${b.runs > 1 ? 's' : ''}${b.wins ? ` · ${b.wins} 👑` : ''}</div>` : '';
+      })()}
       <h3 style="font-size:15px;margin-top:6px" class="muted">Open rooms</h3>
       <div class="rooms" id="rooms"><div class="muted">Looking for rooms…</div></div>
     </div>
@@ -199,7 +221,7 @@ export function renderHome(name: string, setName: (n: string) => void, h: HomeHa
         <div>👑 <b>Bosses</b> guard floors 4, 8 and 12. Their arenas are full of mines — use that.</div>
         <div class="muted" style="margin-top:6px">Five classes: Knight, Rogue, Sapper, Seer, Cleric. Each has a unique ability. Press <kbd>H</kbd> in game for controls.</div>
       </div>
-      <div id="tab-lb" class="hidden"><div class="muted">Loading…</div></div>
+      <div id="tab-lb" class="hidden"><div class="tabs"><button class="on" data-lb="all">All-time</button><button data-lb="daily">📅 Today's daily</button></div><div id="lb-body"><div class="muted">Loading…</div></div></div>
     </div>
   </div>`;
   layers.screen.appendChild(s);
@@ -232,17 +254,24 @@ export function renderHome(name: string, setName: (n: string) => void, h: HomeHa
     setTimeout(loadRooms, 5000);
   };
   void loadRooms();
-  void (async () => {
-    const box = s.querySelector('#tab-lb')!;
+  const loadLb = async (daily: boolean) => {
+    const box = s.querySelector('#lb-body')!;
     try {
-      const lb = (await (await fetch('/api/leaderboard')).json()) as LeaderboardEntry[];
+      const lb = (await (await fetch(`/api/leaderboard${daily ? `?daily=${new Date().toISOString().slice(0, 10)}` : ''}`)).json()) as LeaderboardEntry[];
       box.innerHTML = lb.length
         ? `<table class="lb"><tr><th>#</th><th>Party</th><th>Floor</th><th>Score</th></tr>${lb.slice(0, 15).map((e, i) => `<tr><td>${i + 1}</td><td>${e.classes.map((c) => CLASSES[c]?.icon ?? '').join('')} ${esc(e.names.join(', '))}<div class="muted" style="font-size:11px">${esc(e.difficulty)} · ${fmtTime(e.seconds)}</div></td><td class="${e.victory ? 'win' : ''}">${e.victory ? '👑 ' : ''}${e.floor}</td><td>${e.score.toLocaleString()}</td></tr>`).join('')}</table>`
-        : '<div class="muted">No runs yet. Be the first legend.</div>';
+        : `<div class="muted">${daily ? 'No daily runs yet today. Tick “Daily challenge” in a lobby!' : 'No runs yet. Be the first legend.'}</div>`;
     } catch {
       box.innerHTML = '<div class="muted">Could not load the leaderboard.</div>';
     }
-  })();
+  };
+  for (const b of s.querySelectorAll<HTMLButtonElement>('[data-lb]')) {
+    b.addEventListener('click', () => {
+      s.querySelectorAll('[data-lb]').forEach((x) => x.classList.toggle('on', x === b));
+      void loadLb(b.dataset.lb === 'daily');
+    });
+  }
+  void loadLb(false);
 }
 
 export function fmtTime(sec: number): string {
@@ -251,7 +280,7 @@ export function fmtTime(sec: number): string {
 }
 
 // ---------- lobby ----------
-export interface LobbyHandlers { cls: (c: ClassId) => void; ready: (v: boolean) => void; start: () => void; settings: (s: { isPublic?: boolean; difficulty?: Difficulty }) => void; leave: () => void }
+export interface LobbyHandlers { cls: (c: ClassId) => void; ready: (v: boolean) => void; start: () => void; settings: (s: { isPublic?: boolean; difficulty?: Difficulty; daily?: boolean }) => void; leave: () => void }
 let lobbyEl: HTMLDivElement | null = null;
 export function renderLobby(h: LobbyHandlers): void {
   const me = state.lobby.find((p) => p.id === state.you);
@@ -272,6 +301,7 @@ export function renderLobby(h: LobbyHandlers): void {
           <label class="muted">Difficulty</label>
           <select id="diff"><option value="casual">Casual</option><option value="normal">Normal</option><option value="brutal">Brutal</option></select>
           <label class="row muted" style="gap:6px"><input type="checkbox" id="pub" /> Listed publicly</label>
+          <label class="row muted" style="gap:6px" data-tip="<b>📅 Daily challenge</b>Everyone gets the same floors and modifiers today, with a separate leaderboard."><input type="checkbox" id="daily" /> Daily challenge</label>
         </div>
       </div>
       <div class="card panel col">
@@ -293,6 +323,7 @@ export function renderLobby(h: LobbyHandlers): void {
     L.querySelector('#ready')!.addEventListener('click', () => h.ready(!state.lobby.find((p) => p.id === state.you)?.ready));
     (L.querySelector('#diff') as HTMLSelectElement).addEventListener('change', (ev) => h.settings({ difficulty: (ev.target as HTMLSelectElement).value as Difficulty }));
     (L.querySelector('#pub') as HTMLInputElement).addEventListener('change', (ev) => h.settings({ isPublic: (ev.target as HTMLInputElement).checked }));
+    (L.querySelector('#daily') as HTMLInputElement).addEventListener('change', (ev) => h.settings({ daily: (ev.target as HTMLInputElement).checked }));
     const cl = L.querySelector('#classes')!;
     for (const c of Object.values(CLASSES)) {
       const card = el('div', 'class-card', `<div class="ic">${c.icon}</div><h3 style="color:${c.color}">${c.name}</h3><div class="stats">❤️ ${c.maxHp} · ⚔️ ${c.atk}</div>`);
@@ -316,6 +347,9 @@ export function renderLobby(h: LobbyHandlers): void {
   const pub = L.querySelector('#pub') as HTMLInputElement;
   pub.checked = state.isPublic;
   pub.disabled = !isHost;
+  const daily = L.querySelector('#daily') as HTMLInputElement;
+  daily.checked = state.daily;
+  daily.disabled = !isHost;
   L.querySelector('#plist')!.innerHTML = state.lobby
     .map((p) => `<div class="pitem"><span class="dot" style="background:${p.color}"></span><span class="nm">${CLASSES[p.cls].icon} ${esc(p.name)}${p.id === state.you ? ' <span class="muted">(you)</span>' : ''}</span>${p.id === state.host ? '<span class="tag host">host</span>' : ''}${p.ready ? '<span class="tag ready">ready</span>' : ''}</div>`)
     .join('');
@@ -555,7 +589,7 @@ export function renderOver(m: Extract<ServerMsg, { t: 'over' }>, again: () => vo
     <h1 style="color:${m.victory ? '#ffd257' : '#ff7a7a'}">${m.victory ? '👑 Victory!' : '💀 Defeat'}</h1>
     <div class="muted">${m.victory ? 'You conquered the Abyss.' : `The cave claimed your party on floor ${m.floor}.`} · ${fmtTime(m.seconds)}</div>
     <div class="score">${m.score.toLocaleString()}</div>
-    <div class="muted">${m.rank ? `#${m.rank} on the global leaderboard!` : 'Not quite leaderboard material — yet.'}</div>
+    <div class="muted">${m.rank ? `#${m.rank} on the ${m.daily ? `daily (${m.daily})` : 'global'} leaderboard!` : 'Not quite leaderboard material — yet.'}</div>
     <table class="stats"><tr><th></th><th>Gold</th><th>Kills</th><th>Digs</th><th>Mines hit</th><th>Correct flags</th><th>Downs</th></tr>
       ${m.stats.map((p) => `<tr><td style="color:${p.color};text-align:left">${CLASSES[p.cls].icon} ${esc(p.name)}</td><td>${p.gold}</td><td>${p.kills}</td><td>${p.digs}</td><td>${p.mines}</td><td>${p.flags}</td><td>${p.downs}</td></tr>`).join('')}
     </table>

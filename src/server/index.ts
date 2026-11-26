@@ -17,7 +17,7 @@ export default {
     const path = url.pathname;
     if (path === '/api/new') return Response.json({ code: newCode() });
     if (path === '/api/rooms') return env.REGISTRY.get(env.REGISTRY.idFromName('global')).fetch('https://registry/list');
-    if (path === '/api/leaderboard') return env.LEADERBOARD.get(env.LEADERBOARD.idFromName('global')).fetch('https://lb/list');
+    if (path === '/api/leaderboard') return env.LEADERBOARD.get(env.LEADERBOARD.idFromName('global')).fetch(`https://lb/list${url.search}`);
     const m = path.match(/^\/api\/room\/([A-Z0-9]{4,8})\/ws$/);
     if (m) {
       const code = m[1];

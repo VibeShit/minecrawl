@@ -15,6 +15,7 @@ function client(name, cls) {
     const m = JSON.parse(ev.data);
     c.counts[m.t] = (c.counts[m.t] ?? 0) + 1;
     if (m.t === 'welcome') c.you = m.you;
+    if (m.t === 'lobby') c.host = m.host;
     if (m.t === 'floor') c.floor = m;
     if (m.t === 'tick') c.last = m;
     if (m.t === 'error') c.errors.push(m.text);
@@ -31,7 +32,9 @@ const b = client('Bob', 'cleric');
 for (let k = 0; k < 100 && !(a.you && b.you); k++) await new Promise((r) => setTimeout(r, 100));
 const rooms = await (await fetch(`${base}/api/rooms`)).json();
 console.log('registry lists room:', rooms.some((r) => r.code === code));
-a.ws.send(JSON.stringify({ t: 'start' }));
+// whoever connected first is host
+const host = [a, b].find((c) => c.you && c.you === (a.host || b.host)) ?? a;
+host.ws.send(JSON.stringify({ t: 'start' }));
 const end = Date.now() + seconds * 1000;
 while (Date.now() < end) {
   await new Promise((r) => setTimeout(r, 150));

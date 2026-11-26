@@ -27,7 +27,8 @@ function client(name, cls) {
 
 const a = client('Alice', 'sapper');
 const b = client('Bob', 'cleric');
-await new Promise((r) => setTimeout(r, 1000));
+// wait until both have joined (a cold Durable Object can take a moment)
+for (let k = 0; k < 100 && !(a.you && b.you); k++) await new Promise((r) => setTimeout(r, 100));
 const rooms = await (await fetch(`${base}/api/rooms`)).json();
 console.log('registry lists room:', rooms.some((r) => r.code === code));
 a.ws.send(JSON.stringify({ t: 'start' }));

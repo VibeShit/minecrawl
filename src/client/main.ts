@@ -5,7 +5,7 @@ import { CLASSES, ENEMIES } from '../shared/content';
 import type { ClassId, ItemId } from '../shared/content';
 import type { Fx, RoomSummary, ServerMsg } from '../shared/protocol';
 import { PS_DOWNED, PS_SPECTATOR } from '../shared/protocol';
-import { isMuted, play, toggleMute, unlockAudio } from './audio';
+import { ambientOn, isMuted, play, startAmbient, stopAmbient, toggleMute, unlockAudio } from './audio';
 import { burst, flash, floatText, fx, line, ring, shake } from './fx';
 import { Net } from './net';
 import { Renderer } from './render';
@@ -26,6 +26,7 @@ let campDeadline = 0;
 
 // ---------- routing ----------
 function goHome(): void {
+  stopAmbient();
   net?.close();
   net = null;
   state.phase = 'lobby';
@@ -127,6 +128,7 @@ function onMessage(m: ServerMsg): void {
       ui.resetLobbyEl();
       state.applyFloor(m);
       minimap = ui.showHud(hudHandlers, isMuted());
+      startAmbient(m.act);
       if (m.floor === 1 && !localStorage.getItem('mc-tips')) {
         localStorage.setItem('mc-tips', '1');
         const touch = matchMedia('(pointer: coarse)').matches;
@@ -158,6 +160,7 @@ function onMessage(m: ServerMsg): void {
     case 'camp':
       if (state.phase !== 'camp') {
         state.phase = 'camp';
+        stopAmbient();
         ui.hideHud();
         ui.closeModal();
         aiming = null;
@@ -182,6 +185,7 @@ function onMessage(m: ServerMsg): void {
     case 'over':
       state.phase = 'over';
       state.over = m;
+      stopAmbient();
       ui.recordRun(m.victory, m.floor, m.score);
       ui.hideHud();
       ui.closeModal();
@@ -193,6 +197,7 @@ function onMessage(m: ServerMsg): void {
 }
 
 function enterLobby(): void {
+  stopAmbient();
   state.phase = 'lobby';
   ui.hideHud();
   ui.closeModal();
@@ -390,6 +395,7 @@ canvas.addEventListener('mouseleave', () => (renderer.mouseX = -1));
 canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
 canvas.addEventListener('mousedown', (ev) => {
   unlockAudio();
+  if (state.phase === 'floor' && !ambientOn()) startAmbient(state.act);
   ui.hideTip();
   if (state.phase !== 'floor' || !net) return;
   const hv = renderer.hoverTile();

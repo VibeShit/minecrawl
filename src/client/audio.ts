@@ -158,3 +158,74 @@ export function play(s: Sfx, vol = 1): void {
       break;
   }
 }
+
+// ---------- ambient soundtrack: a per-act drone with sparse pentatonic plinks ----------
+let ambient: { nodes: AudioScheduledSourceNode[]; gain: GainNode; timer: number } | null = null;
+const ROOTS = [110, 98, 82.4];
+
+export function startAmbient(act: number): void {
+  stopAmbient();
+  if (!ctx || !master) return;
+  const c = ctx;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, c.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.05, c.currentTime + 3);
+  const filter = c.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 420;
+  gain.connect(master);
+  filter.connect(gain);
+  const root = ROOTS[act] ?? 110;
+  const nodes: AudioScheduledSourceNode[] = [];
+  for (const [mul, det] of [[1, -6], [1, 5], [1.5, 0], [0.5, 2]] as const) {
+    const o = c.createOscillator();
+    o.type = mul === 0.5 ? 'sine' : 'sawtooth';
+    o.frequency.value = root * mul;
+    o.detune.value = det;
+    const g = c.createGain();
+    g.gain.value = mul === 0.5 ? 0.9 : 0.22;
+    o.connect(g).connect(filter);
+    o.start();
+    nodes.push(o);
+  }
+  const lfo = c.createOscillator();
+  const lfoGain = c.createGain();
+  lfo.frequency.value = 0.07;
+  lfoGain.gain.value = 180;
+  lfo.connect(lfoGain).connect(filter.frequency);
+  lfo.start();
+  nodes.push(lfo);
+  const scale = [1, 1.125, 1.25, 1.5, 1.667, 2, 2.25, 2.5];
+  const plink = () => {
+    if (!ambient || muted) return;
+    const f = root * 4 * scale[Math.floor(Math.random() * scale.length)];
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = 'triangle';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.03, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5);
+    o.connect(g).connect(master!);
+    o.start(t);
+    o.stop(t + 2.6);
+  };
+  const timer = window.setInterval(() => Math.random() < 0.55 && plink(), 2200);
+  ambient = { nodes, gain, timer };
+}
+
+export function ambientOn(): boolean {
+  return !!ambient;
+}
+
+export function stopAmbient(): void {
+  if (!ambient || !ctx) return;
+  const a = ambient;
+  ambient = null;
+  clearInterval(a.timer);
+  a.gain.gain.cancelScheduledValues(ctx.currentTime);
+  a.gain.gain.setValueAtTime(Math.max(0.0001, a.gain.gain.value), ctx.currentTime);
+  a.gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.2);
+  setTimeout(() => a.nodes.forEach((n) => n.stop()), 1300);
+}

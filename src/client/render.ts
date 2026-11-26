@@ -91,8 +91,14 @@ export class Renderer {
     this.ts = this.baseTile() * this.zoom;
     const [fx0, fy0] = this.focus();
     // keep the board on screen where possible
-    const cx = this.W / this.ts < state.w ? fx0 : (state.w - 1) / 2;
-    const cy = this.H / this.ts < state.h ? fy0 : (state.h - 1) / 2;
+    // follow the focus but stop at the board edges (with a 1-tile margin)
+    const clampAxis = (f: number, view: number, size: number) => {
+      const half = view / this.ts / 2;
+      if (half * 2 >= size + 2) return (size - 1) / 2;
+      return Math.max(half - 1.5, Math.min(size - half + 0.5, f));
+    };
+    const cx = clampAxis(fx0, this.W, state.w);
+    const cy = clampAxis(fy0, this.H, state.h);
     const ck = 1 - Math.exp(-dt * 8);
     if (Math.abs(this.camX - cx) > 20 || Math.abs(this.camY - cy) > 20) {
       this.camX = cx;

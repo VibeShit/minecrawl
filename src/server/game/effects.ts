@@ -178,12 +178,14 @@ export function chooseShrine(g: Game, p: Player, shrine: string, opt: number, sx
           return true;
         }
         p.gold -= 10;
+        // one bet per idol, paid directly so gold bonuses and score can't be farmed
         if (g.rng.chance(0.55)) {
-          g.giveGold(p, 25);
+          p.gold += 25;
+          g.emit({ t: 'gold', x: p.x, y: p.y, n: 25 });
           g.toast(p, '🎲 You win!', 'good');
         } else g.toast(p, '🎲 The idol keeps your gold.', 'bad');
         g.dirtyParty();
-        return true;
+        return false;
       }
       if (opt === 1) {
         if (g.rng.chance(0.5)) {

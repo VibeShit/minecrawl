@@ -123,7 +123,7 @@ export class Game {
     const used = new Set([...this.players.values()].map((p) => p.slot));
     let slot = 0;
     while (used.has(slot)) slot++;
-    const p = this.newPlayer(cleanName, slot, cls && CLASSES[cls] ? cls : 'knight');
+    const p = this.newPlayer(cleanName, slot, cls && Object.hasOwn(CLASSES, cls) ? cls : 'knight');
     this.players.set(p.id, p);
     if (!this.host || !this.players.get(this.host)?.connected) this.host = p.id;
     if (this.phase === 'floor') p.spectator = true;
@@ -154,6 +154,7 @@ export class Game {
     p.connected = false;
     p.dir = null;
     p.intent = null;
+    p.modal = null;
     if (this.phase === 'lobby') this.players.delete(id);
     if (this.host === id) {
       const next = [...this.players.values()].find((q) => q.connected);
@@ -268,7 +269,7 @@ export class Game {
     if (!p) return;
     switch (m.t) {
       case 'cls':
-        if (this.phase === 'lobby' && CLASSES[m.cls]) {
+        if (this.phase === 'lobby' && Object.hasOwn(CLASSES, m.cls)) {
           p.cls = m.cls;
           this.sendLobby();
         }
@@ -282,7 +283,7 @@ export class Game {
       case 'settings':
         if (pid !== this.host || this.phase !== 'lobby') return;
         if (typeof m.isPublic === 'boolean') this.isPublic = m.isPublic;
-        if (m.difficulty && DIFF[m.difficulty]) this.difficulty = m.difficulty;
+        if (m.difficulty && Object.hasOwn(DIFF, m.difficulty)) this.difficulty = m.difficulty;
         if (typeof m.daily === 'boolean') this.daily = m.daily;
         this.sendLobby();
         return;
@@ -316,7 +317,7 @@ export class Game {
         if (this.phase === 'camp') buyOffer(this, p, m.offer);
         return;
       case 'choose':
-        if (p.modal && p.modal.id === m.id) this.resolveModal(p, m.opt);
+        if (this.phase === 'floor' && p.modal && p.modal.id === m.id && Number.isInteger(m.opt) && m.opt >= 0) this.resolveModal(p, m.opt);
         return;
       case 'cheat':
         if (!this.cheats) return;
@@ -371,7 +372,7 @@ export class Game {
         if (this.validXY(m.x, m.y)) useAbility(this, p, m.x, m.y);
         return;
       case 'item':
-        if (ITEMS[m.id] && this.validXY(m.x, m.y)) useItem(this, p, m.id, m.x, m.y);
+        if (Object.hasOwn(ITEMS, m.id) && this.validXY(m.x, m.y)) useItem(this, p, m.id, m.x, m.y);
         return;
     }
   }
@@ -411,10 +412,14 @@ export class Game {
     this.send(p.id, { t: 'modalClose', id: m.id });
     const pk = this.pickups.get(m.pickupId);
     if (m.kind === 'chest') {
-      const r = m.relics?.[opt];
+      // the chest may already have been claimed by someone else
+      if (!pk) return;
+      const relics = m.relics ?? [];
+      const r = opt < relics.length ? relics[opt] : undefined;
       if (r) this.addRelic(p, r);
-      else if (opt === 3) this.giveGold(p, 10 + this.floorNum * 2);
-      if (pk && (r || opt === 3)) this.removePickup(pk);
+      else if (opt === relics.length) this.giveGold(p, 10 + this.floorNum * 2);
+      else return;
+      this.removePickup(pk);
       return;
     }
     if (m.kind === 'shrine' && pk) {
@@ -458,10 +463,13 @@ export class Game {
   toLobby(): void {
     this.phase = 'lobby';
     this.floor = null;
+    this.pickups.clear();
+    this.enemies.clear();
     for (const [id, p] of this.players) {
       if (!p.connected) this.players.delete(id);
       p.ready = false;
       p.spectator = false;
+      p.modal = null;
     }
     this.sendLobby();
   }
@@ -612,6 +620,7 @@ export class Game {
         rank = 0;
       }
     }
+    if (this.phase !== 'over') return;
     this.broadcast({ t: 'over', victory, floor: reached, score, rank, seconds, stats, daily: this.dailyDate || undefined });
     this.sendLobby();
   }
@@ -909,7 +918,20 @@ export class Game {
       this.overAt = this.now + 4000;
       return;
     }
-    const i = f.idx(e.x, e.y);
+    // flyers can die over covered tiles: put the stairs on the nearest uncovered one
+    let i = f.idx(e.x, e.y);
+    if (!f.passable(i)) {
+      let bd = Infinity;
+      for (let j = 0; j < f.n; j++) {
+        const d = Math.hypot(f.x(j) - e.x, f.y(j) - e.y);
+        if (f.passable(j) && d < bd) {
+          bd = d;
+          i = j;
+        }
+      }
+    }
+    e.x = f.x(i);
+    e.y = f.y(i);
     f.stairs = i;
     f.stairsOpen = true;
     f.stairsKnown = true;
@@ -1100,6 +1122,10 @@ export class Game {
     if (this.phase !== 'floor' || !this.floor) return;
     const f = this.floor;
 
+    if (!this.activePlayers().length) {
+      // everyone active left; let connected spectators take over instead of soft-locking the room
+      for (const p of this.players.values()) if (p.connected && p.spectator) p.spectator = false;
+    }
     for (const p of this.players.values()) if (!p.spectator && p.connected) this.tickPlayer(p);
     // disconnected players stand still but can still be hurt; drop their intents
     for (let k = this.pendingBlasts.length - 1; k >= 0; k--) {

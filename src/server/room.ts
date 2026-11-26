@@ -10,6 +10,8 @@ export class GameRoom extends DurableObject<Env> {
   private loop: ReturnType<typeof setInterval> | null = null;
   private code = '';
   private lastRegistry = '';
+  private pausedMs = 0;
+  private pausedAt = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -39,14 +41,28 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private onMessage(ws: WebSocket, data: string | ArrayBuffer): void {
+    try {
+      this.handleMessage(ws, data);
+    } catch (err) {
+      console.error('message failed', err);
+    }
+  }
+
+  /** Game time: wall clock minus time spent with nobody connected, so timers don't all fire on reconnect. */
+  private time(): number {
+    return Date.now() - this.pausedMs - (this.pausedAt ? Date.now() - this.pausedAt : 0);
+  }
+
+  private handleMessage(ws: WebSocket, data: string | ArrayBuffer): void {
     let m: ClientMsg;
     try {
       m = JSON.parse(typeof data === 'string' ? data : new TextDecoder().decode(data));
     } catch {
       return;
     }
+    if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     const pid = this.sockets.get(ws);
-    this.game.now = Date.now();
+    this.game.now = this.time();
     if (m.t === 'hello') {
       if (pid) return;
       const { player, error } = this.game.join(String(m.name ?? ''), m.token, m.cls);
@@ -72,7 +88,7 @@ export class GameRoom extends DurableObject<Env> {
 
   private onClose(ws: WebSocket): void {
     const pid = this.sockets.get(ws);
-    this.game.now = Date.now();
+    this.game.now = this.time();
     this.sockets.delete(ws);
     if (pid && ![...this.sockets.values()].includes(pid)) this.game.leave(pid);
     this.flush();
@@ -81,9 +97,13 @@ export class GameRoom extends DurableObject<Env> {
 
   private startLoop(): void {
     if (this.loop) return;
+    if (this.pausedAt) {
+      this.pausedMs += Date.now() - this.pausedAt;
+      this.pausedAt = 0;
+    }
     this.loop = setInterval(() => {
       try {
-        this.game.tick(Date.now());
+        this.game.tick(this.time());
       } catch (err) {
         console.error('tick failed', err);
       }
@@ -95,6 +115,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!this.loop) return;
     clearInterval(this.loop);
     this.loop = null;
+    this.pausedAt = Date.now();
     this.updateRegistry();
   }
 

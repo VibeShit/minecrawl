@@ -314,7 +314,7 @@ function bossAbilities(g: Game, e: Enemy, target: Player): void {
       T.tele = g.now + 9000;
       const opts: number[] = [];
       for (let i = 0; i < f.n; i++) {
-        if (!f.passable(i)) continue;
+        if (!f.passable(i) || [...g.enemies.values()].some((o) => f.idx(o.x, o.y) === i)) continue;
         const md = Math.min(...g.alivePlayers().map((p) => cheb(p.x, p.y, f.x(i), f.y(i))));
         if (md >= 4 && md <= 9) opts.push(i);
       }

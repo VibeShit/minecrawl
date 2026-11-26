@@ -143,8 +143,7 @@ export function generateFloor(p: GenParams): { floor: Floor; boss: { x: number; 
 
   let best: Floor | null = null;
   let bestScore = -1;
-  const deadline = Date.now() + 250;
-  for (let attempt = 0; attempt < 60; attempt++) {
+  for (let attempt = 0; attempt < 40; attempt++) {
     const f = new Floor(w, h);
     const cand: number[] = [];
     for (let i = 0; i < f.n; i++) if (!reserved(f.x(i), f.y(i))) cand.push(i);
@@ -158,7 +157,7 @@ export function generateFloor(p: GenParams): { floor: Floor; boss: { x: number; 
       best = f;
       bestScore = score;
     }
-    if (score >= 1 || Date.now() > deadline) break;
+    if (score >= 1) break;
   }
   const f = best!;
   f.flood(f.spawn);

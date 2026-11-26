@@ -158,6 +158,7 @@ export class Game {
     this.broadcast({ t: 'chat', name: '', color: '#888', text: `${p.name} left.` });
     this.sendLobby();
     this.dirtyParty();
+    if (this.phase === 'camp') this.checkCampDone();
   }
 
   connectedCount(): number {
@@ -507,6 +508,7 @@ export class Game {
     this.markDelta = [];
     this.padd = [];
     this.pdel = [];
+    this.fx = [];
     this.darkUntil = 0;
     this.rushUntil = 0;
     this.descendAt = 0;
@@ -615,9 +617,6 @@ export class Game {
       return e;
     }
     return undefined;
-  }
-  playersAt(x: number, y: number): Player[] {
-    return this.alivePlayers().filter((p) => p.x === x && p.y === y);
   }
 
   // ---------- reveal / dig ----------
@@ -1147,8 +1146,12 @@ export class Game {
 
     if (this.overAt && now >= this.overAt) {
       this.overAt = 0;
-      void this.endRun(this.floorNum >= FINAL_FLOOR && !this.enemies.has(this.bossId));
-      return;
+      const victory = this.floorNum >= FINAL_FLOOR && !this.enemies.has(this.bossId);
+      // a late revive (e.g. Blessing) cancels a pending defeat
+      if (victory || this.activePlayers().every((p) => p.downed)) {
+        void this.endRun(victory);
+        return;
+      }
     }
     if (!this.overAt && this.activePlayers().length && this.activePlayers().every((p) => p.downed)) {
       this.overAt = now + 2500;

@@ -49,7 +49,8 @@ export class Renderer {
   }
 
   baseTile(): number {
-    return Math.max(26, Math.min(56, Math.min(this.W / 22, this.H / 14)));
+    const touch = matchMedia('(pointer: coarse)').matches;
+    return Math.max(touch ? 34 : 26, Math.min(56, Math.min(this.W / 22, this.H / 14)));
   }
 
   toScreen(x: number, y: number): [number, number] {

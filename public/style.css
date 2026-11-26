@@ -193,8 +193,16 @@ kbd { font: 600 11px var(--sans); background: #2a211d; border: 1px solid var(--l
 @media (max-width: 860px) {
   .home, .lobby, .camp { grid-template-columns: 1fr; }
   .classes { grid-template-columns: repeat(3, 1fr); }
-  .party { width: 150px; }
-  .help-btn { right: 170px; }
+  .party { width: 140px; top: 60px; }
+  .help-btn { right: 8px; top: 8px; }
+  .help-btn button { padding: 5px 8px; }
+  .hud-top-left { padding: 6px 10px; min-width: 0; }
+  .hud-top-left h3 { font-size: 16px; }
+  .minimap { display: none; }
+  .hud-bottom { gap: 8px; padding: 8px 10px; width: calc(100% - 16px); justify-content: center; bottom: 8px; }
+  .slot { width: 46px; height: 46px; font-size: 22px; }
+  .slot.ability { width: 54px; height: 54px; }
+  .bossbar { top: 100px; width: 80vw; }
   .relics { bottom: 90px; max-width: 60vw; }
   .chat { display: none; }
   .help .grid { grid-template-columns: 1fr; }

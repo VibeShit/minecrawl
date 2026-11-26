@@ -127,6 +127,11 @@ function onMessage(m: ServerMsg): void {
       ui.resetLobbyEl();
       state.applyFloor(m);
       minimap = ui.showHud(hudHandlers, isMuted());
+      if (m.floor === 1 && !localStorage.getItem('mc-tips')) {
+        localStorage.setItem('mc-tips', '1');
+        const tips = ['⛏️ Left-click a covered tile to walk over and dig it.', '🚩 Right-click to flag a mine. Click a number to clear around it.', '🪜 Find the stairs — press H any time for help.'];
+        tips.forEach((t, k) => setTimeout(() => ui.toast(t, 'info'), 3500 + k * 3600));
+      }
       renderer.zoom = renderer.zoom || 1;
       return;
     case 'tick':

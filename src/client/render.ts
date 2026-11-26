@@ -1,6 +1,7 @@
 // Canvas renderer for the dungeon floor. Reads ClientState + fx; never mutates game state.
 import { ACTS, PLAYER_COLORS } from '../shared/constants';
-import { CLASSES, ENEMIES } from '../shared/content';
+import { CLASSES, ENEMIES, SHRINES } from '../shared/content';
+import type { PickupKind } from '../shared/content';
 import { ES_ASLEEP, ES_BURROWED, ES_ENRAGED, ES_WINDUP, PS_DOWNED, PS_EMPOWERED, PS_INVULN, PS_SPECTATOR } from '../shared/protocol';
 import { hash2 } from '../shared/rng';
 import { fx, updateFx } from './fx';
@@ -8,6 +9,11 @@ import { drawBombSprite, drawEnemy, drawFlag, drawGhost, drawMineMark, drawPicku
 import { state } from './state';
 
 const NUM_COLORS = ['', '#5fb0ff', '#6be07a', '#ff6b6b', '#c08bff', '#ffb347', '#4fe0d0', '#f0f0f0', '#b0b0b0'];
+
+const PICKUP_NAMES: Record<PickupKind, string> = {
+  gold: 'Gold', potion: 'Potion', bomb: 'Bomb', scroll: 'Scroll of Insight', heart: 'Heart Container (+1 max HP)',
+  chest: 'Treasure chest', shrine: 'Shrine', stairs: 'Stairs down',
+};
 
 export interface Aim { kind: 'ability' | 'bomb'; range: number; radius: number }
 
@@ -329,6 +335,7 @@ export class Renderer {
 
     this.drawFx(t);
     c.restore();
+    if (!this.camOverride && !this.aim) this.drawHoverLabel();
 
     // darkness
     if (state.hud.dark > 0) this.drawDarkness(Math.min(1, state.hud.dark / 1500));
@@ -344,6 +351,33 @@ export class Renderer {
       c.fillRect(0, 0, this.W, this.H);
       c.globalAlpha = 1;
     }
+  }
+
+  private drawHoverLabel(): void {
+    const hv = this.hoverTile();
+    if (!hv) return;
+    const [x, y] = hv;
+    let label = '';
+    const e = [...state.enemies.values()].find((e) => e.x === x && e.y === y && !(e.s & ES_BURROWED));
+    if (e) label = e.k === 'mimic' && e.s & ES_ASLEEP ? PICKUP_NAMES.chest : `${ENEMIES[e.k].name}  ${e.hp}/${e.mhp}`;
+    const pk = !label && [...state.pickups.values()].find((p) => p.x === x && p.y === y);
+    if (pk) label = pk.k === 'shrine' ? SHRINES[pk.s as keyof typeof SHRINES]?.name ?? 'Shrine' : pk.k === 'gold' ? `${pk.v ?? ''} gold` : PICKUP_NAMES[pk.k];
+    if (!label) return;
+    const c = this.c;
+    c.font = `600 13px Inter, sans-serif`;
+    const w = c.measureText(label).width + 14;
+    const lx = Math.min(this.W - w - 4, this.mouseX + 14), ly = this.mouseY + 18;
+    c.fillStyle = 'rgba(15,11,13,.9)';
+    c.strokeStyle = 'rgba(255,220,170,.3)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect(lx, ly, w, 22, 6);
+    c.fill();
+    c.stroke();
+    c.fillStyle = '#f3e9dc';
+    c.textAlign = 'left';
+    c.fillText(label, lx + 7, ly + 11);
+    c.textAlign = 'center';
   }
 
   private knownAround(i: number, x: number, y: number): number {

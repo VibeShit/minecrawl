@@ -132,6 +132,10 @@ export class Renderer {
         }
         const rAt = state.revealedAt.get(i);
         const age = rAt ? (now - rAt) / 1000 : 1;
+        if (age < 0) {
+          this.drawHidden(l, tp, ts, x, y, act);
+          continue;
+        }
         c.fillStyle = (x + y) % 2 ? act.floor : act.floorAlt;
         c.fillRect(l, tp, ts + 0.5, ts + 0.5);
         const hsh = hash2(x, y, state.seed);
@@ -277,11 +281,21 @@ export class Renderer {
         },
       });
     }
+    // fan out players sharing a tile so everyone stays visible
+    const stacks = new Map<number, string[]>();
+    for (const p of state.players.values()) {
+      if (p.s & PS_SPECTATOR) continue;
+      const k = state.idx(p.x, p.y);
+      stacks.set(k, [...(stacks.get(k) ?? []), p.id]);
+    }
     for (const p of state.players.values()) {
       const info = state.party.get(p.id);
       if (!info) continue;
-      const [sx, sy] = this.toScreen(p.rx, p.ry);
-      list.push({ y: p.ry + 0.01, f: () => this.drawPlayerEntity(p, info, sx, sy, t, now) });
+      const stack = stacks.get(state.idx(p.x, p.y)) ?? [p.id];
+      const n = stack.length, k = stack.indexOf(p.id);
+      const ox = n > 1 ? Math.cos((k / n) * Math.PI * 2) * 0.22 : 0, oy = n > 1 ? Math.sin((k / n) * Math.PI * 2) * 0.12 : 0;
+      const [sx, sy] = this.toScreen(p.rx + ox, p.ry + oy);
+      list.push({ y: p.ry + oy + 0.01, f: () => this.drawPlayerEntity(p, info, sx, sy, t, now, n > 1 ? k : 0) });
     }
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.f();
@@ -352,6 +366,8 @@ export class Renderer {
     const h = hash2(x, y, state.seed);
     c.fillStyle = act.hidden;
     c.fillRect(l, t, ts + 0.5, ts + 0.5);
+    c.fillStyle = h > 0.5 ? `rgba(255,255,255,${(h - 0.5) * 0.08})` : `rgba(0,0,0,${(0.5 - h) * 0.14})`;
+    c.fillRect(l, t, ts + 0.5, ts + 0.5);
     const b = Math.max(2, ts * 0.09);
     c.fillStyle = act.hiddenHi;
     c.fillRect(l, t, ts, b);
@@ -402,7 +418,7 @@ export class Renderer {
     c.strokeRect(sx - ts / 2 + 1, sy - ts / 2 + 1, ts - 2, ts - 2);
   }
 
-  private drawPlayerEntity(p: ReturnType<typeof state.me> & object, info: NonNullable<ReturnType<typeof state.meInfo>>, sx: number, sy: number, t: number, now: number): void {
+  private drawPlayerEntity(p: ReturnType<typeof state.me> & object, info: NonNullable<ReturnType<typeof state.meInfo>>, sx: number, sy: number, t: number, now: number, stackIdx: number): void {
     const c = this.c;
     const ts = this.ts;
     const downed = !!(p.s & PS_DOWNED);
@@ -446,7 +462,7 @@ export class Renderer {
     // name + hp
     c.font = `600 ${Math.max(10, Math.round(ts * 0.26))}px Inter, sans-serif`;
     const name = info.name;
-    const ny = sy - ts * 0.72;
+    const ny = sy - ts * 0.72 - stackIdx * ts * 0.28;
     c.fillStyle = 'rgba(0,0,0,.6)';
     c.fillText(name, sx + 1, ny + 1);
     c.fillStyle = info.color;

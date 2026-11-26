@@ -103,9 +103,15 @@ export class ClientState {
     this.projectiles = m.pr;
     this.bombs = m.b;
     this.telegraphs = m.tg;
-    if (m.cells) for (const [i, c] of m.cells) {
-      if (this.cells[i] === 'h' && c !== 'h') this.revealedAt.set(i, now);
-      this.cells[i] = c;
+    if (m.cells) {
+      // ripple outward from the first uncovered tile of this batch
+      const o = m.cells[0][0];
+      const ox = o % this.w, oy = Math.floor(o / this.w);
+      for (const [i, c] of m.cells) {
+        const d = Math.hypot((i % this.w) - ox, Math.floor(i / this.w) - oy);
+        if (this.cells[i] === 'h' && c !== 'h') this.revealedAt.set(i, now + Math.min(d * 22, 500));
+        this.cells[i] = c;
+      }
     }
     if (m.flags) for (const [i, s] of m.flags) this.flags[i] = s;
     if (m.marks) for (const i of m.marks) this.marks[i] = 1;

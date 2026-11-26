@@ -341,7 +341,14 @@ export class Game {
         if (!this.validXY(m.x, m.y)) return;
         const i = f.idx(m.x, m.y);
         const e = this.enemyAt(m.x, m.y, true);
-        if (e && !(e.asleep && e.kind === 'mimic' && f.state[i] === HIDDEN)) p.intent = { k: 'attack', eid: e.id };
+        const here = m.x === p.x && m.y === p.y;
+        const loot = [...this.pickups.values()].some((pk) => pk.x === m.x && pk.y === m.y);
+        if (e) p.intent = { k: 'attack', eid: e.id };
+        else if (here && loot) {
+          // clicking your own tile reopens a chest/shrine you walked away from
+          p.intent = null;
+          this.collect(p);
+        } else if (loot) p.intent = { k: 'goto', i };
         else if (f.state[i] === HIDDEN) {
           if (f.flag[i] >= 0 || f.mark[i]) {
             this.toast(p, f.mark[i] ? 'That tile is a known mine.' : 'Flagged! Right-click to remove the flag first.', 'bad');

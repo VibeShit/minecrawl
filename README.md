@@ -1,6 +1,6 @@
 # Minecrawl
 
-A co-op multiplayer minesweeper roguelike that runs on Cloudflare Workers.
+A co-op multiplayer minesweeper roguelike that runs on Cloudflare Workers. Play it at https://minecrawl.vibeshit.workers.dev
 
 Dig through 12 floors of a mine-riddled cave with up to 6 friends. Numbers tell you where the mines are; monsters hide under the tiles; explosions hurt everyone — including the monsters you lure into them. Pick a class, collect relics from chests and shrines, survive floor events, shop at camp, and beat three bosses.
 
@@ -28,3 +28,7 @@ npm run deploy
 ```
 
 See [AGENTS.md](AGENTS.md) for architecture and contribution workflow.
+
+## License
+
+[MIT](LICENSE)

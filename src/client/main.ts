@@ -572,6 +572,8 @@ function frame(now: number): void {
     hudAcc = 0;
     if (state.phase === 'floor') {
       ui.updateHud(aiming);
+      const bar = document.querySelector('.hud-bottom');
+      renderer.padBottom = bar ? Math.max(0, innerHeight - bar.getBoundingClientRect().top + 6) : 0;
       if (minimap) renderer.drawMinimap(minimap);
     }
     if (state.phase === 'camp') ui.updateCampTimer(campDeadline - now);

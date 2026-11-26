@@ -31,6 +31,8 @@ export class Renderer {
   aim: Aim | null = null;
   camOverride: [number, number] | null = null;
   fade = 0;
+  /** Pixels at the bottom of the screen covered by the HUD bar; the camera keeps the focus above it. */
+  padBottom = 0;
   private darkCanvas = document.createElement('canvas');
 
   constructor(public canvas: HTMLCanvasElement) {
@@ -91,14 +93,15 @@ export class Renderer {
     this.ts = this.baseTile() * this.zoom;
     const [fx0, fy0] = this.focus();
     // keep the board on screen where possible
-    // follow the focus but stop at the board edges (with a 1-tile margin)
-    const clampAxis = (f: number, view: number, size: number) => {
+    // follow the focus but stop at the board edges (with a 1-tile margin), treating `pad` px at the far edge as covered
+    const clampAxis = (f: number, view: number, size: number, pad: number) => {
       const half = view / this.ts / 2;
-      if (half * 2 >= size + 2) return (size - 1) / 2;
-      return Math.max(half - 1.5, Math.min(size - half + 0.5, f));
+      const p = pad / this.ts;
+      if (half * 2 - p >= size + 2) return (size - 1) / 2 + p / 2;
+      return Math.max(half - 1.5, Math.min(size - half + 0.5 + p, f + p / 2));
     };
-    const cx = clampAxis(fx0, this.W, state.w);
-    const cy = clampAxis(fy0, this.H, state.h);
+    const cx = clampAxis(fx0, this.W, state.w, 0);
+    const cy = clampAxis(fy0, this.H, state.h, this.camOverride ? 0 : this.padBottom);
     const ck = 1 - Math.exp(-dt * 8);
     if (Math.abs(this.camX - cx) > 20 || Math.abs(this.camY - cy) > 20) {
       this.camX = cx;

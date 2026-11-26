@@ -72,6 +72,8 @@ export class Game {
   private padd: PickupView[] = [];
   private pdel: number[] = [];
   private partyDirty = false;
+  /** Sleeping mimics, sent to clients as fake chest pickups (id = -enemyId) so they can't be told apart. */
+  private disguised = new Set<number>();
   onRunEnd: ((r: RunResult) => Promise<number>) | null = null;
   onLobbyChange: (() => void) | null = null;
 
@@ -484,7 +486,10 @@ export class Game {
     }
     return {
       t: 'floor', floor: this.floorNum, act: actOf(this.floorNum), w: f.w, h: f.h, cells: f.encode(), flags, marks,
-      pickups: [...this.pickups.values()].map(pv), mods: this.mods, boss: BOSS_FLOORS.includes(this.floorNum),
+      pickups: [...[...this.pickups.values()].map(pv), ...[...this.disguised].flatMap((id) => {
+        const e = this.enemies.get(id);
+        return e ? [{ id: -id, k: 'chest' as const, x: e.x, y: e.y }] : [];
+      })], mods: this.mods, boss: BOSS_FLOORS.includes(this.floorNum),
       stairs: f.stairsKnown && f.stairs >= 0 ? [f.x(f.stairs), f.y(f.stairs)] : undefined, seed: this.floorNum * 7919,
     };
   }
@@ -515,6 +520,7 @@ export class Game {
     this.floorStart = this.now;
     this.enemies.clear();
     this.pickups.clear();
+    this.disguised.clear();
     this.projectiles = [];
     this.bombs = [];
     this.telegraphs = [];
@@ -678,6 +684,8 @@ export class Game {
         if (c.kind === 'mimic') {
           e.asleep = true;
           e.wakeAt = Infinity;
+          this.disguised.add(e.id);
+          this.padd.push({ id: -e.id, k: 'chest', x, y });
         } else {
           e.asleep = true;
           e.wakeAt = this.now + 700;
@@ -1281,9 +1289,15 @@ export class Game {
       }
       return t;
     });
+    for (const id of this.disguised) {
+      const e = this.enemies.get(id);
+      if (e && e.asleep) continue;
+      this.disguised.delete(id);
+      this.pdel.push(-id);
+    }
     const msg: Extract<ServerMsg, { t: 'tick' }> = {
       t: 'tick', now: this.now - this.floorStart, p,
-      e: [...this.enemies.values()].map((e) => {
+      e: [...this.enemies.values()].filter((e) => !this.disguised.has(e.id)).map((e) => {
         let s = 0;
         if (this.now < e.windupUntil) s |= ES_WINDUP;
         if (e.burrowed) s |= ES_BURROWED;

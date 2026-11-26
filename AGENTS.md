@@ -67,7 +67,8 @@ scripts/         build-client.mjs, sim.ts/sim.mjs, smoke.mjs.
 - Digging a mine explodes (3x3, 5x5 on Volatile floors) hurting players and monsters; the tile becomes a crater, which counts as a known mine for numbers/chords.
 - Bombs (and goblin bombs, falling rocks) reveal safe tiles in their blast and set off mines inside it (mine blasts don't chain further).
 - "Marks" are server-truth mine markers (Seer, scrolls, Tremor, Oracle, Sonar). Flags are player guesses. Both block digging.
-- Hidden cell contents (`Floor.content`) are never sent to clients, except via `sense` to a Seer/Tremor Sense player within 3 tiles.
+- Hidden cell contents (`Floor.content`) are never sent to clients, except via `sense` to a Seer/Tremor Sense player within 3 tiles. Sleeping mimics are sent as fake chest pickups (negative id) until they wake.
+- Validate every client-supplied id with `Object.hasOwn(TABLE, id)` (plain `TABLE[id]` accepts `'constructor'`, `'toString'`, ...).
 - Stairs are hidden on a far safe tile (boss floors: appear when the boss dies). All living connected players must stand on them for 3s.
 - Wraiths spawn on a timer per floor (HUD shows it). Floor events fire every ~40-70s. Bosses on floors 4, 8, 12; beating floor 12 wins.
 - Downed players are revived by standing adjacent (3s). All players downed = run over. Between floors: camp shop with per-player gold.
